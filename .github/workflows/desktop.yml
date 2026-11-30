@@ -15,7 +15,7 @@ jobs:
           - runner: ubuntu-22.04-arm
             target: raspberry-pi-arm64
             arch: arm64
-          - runner: macos-14
+          - runner: macos-15
             target: macos-apple-silicon
             arch: arm64
           - runner: macos-15-intel
