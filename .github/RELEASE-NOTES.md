@@ -1,12 +1,13 @@
-MOMS 0.1.1 is a pilot update: free GPLv3 software for makers, artists and small workshops, with no paid tiers or activation limits.
+MOMS 0.1.2 is a pilot update: free GPLv3 software for makers, artists and small workshops, with no paid tiers or activation limits.
 
-Manage SAShE, Etsy, Amazon and Shopify orders, production stages, materials and finished stock, product recipes, recorded costs/VAT and sales summaries. Create shipping labels through Slovenská pošta and GLS Slovakia using your own carrier account; confirm eligible full-order marketplace shipments with saved tracking. Includes backups/recovery and English/Slovak UI.
+Manage SAShE, Etsy, Amazon, Shopify and Stripe Checkout orders, production stages, materials and finished stock, product recipes, recorded costs/VAT and sales summaries. Create shipping labels through Slovenská pošta and GLS Slovakia using your own carrier account. Includes backups/recovery and English/Slovak UI.
 
-## Changes since 0.1.0
+## Changes since 0.1.1
 
-- Amazon funds now show the next planned release day and amount in the dashboard summary and account details, in English and Slovak. Amounts are grouped by currency using deferred transaction maturity dates from Amazon. The view covers transactions posted in the last 180 days; missing dates and failed refreshes are marked explicitly. A release date is not a bank payout date.
-- The board toolbar uses more compact search and saved-view controls, with mobile support.
-- Release publication now requires matching verified source and native bundle builds. Production deployment remains a separate operator action.
+- Add optional Stripe Checkout order synchronization through an encrypted MOMS setting. It is disabled until configured and does not create or modify Stripe payments.
+- Add an in-app restart action to apply saved settings on desktop-supervised and container deployments.
+- Highlight shipped orders with a cached tracking status containing “wrong address” and link to a filtered archive view.
+- Invalidate cached Amazon LWA credentials when Amazon identity settings change, so MOMS uses the replacement credentials after restart.
 
 ## Choose your installer bundle
 
