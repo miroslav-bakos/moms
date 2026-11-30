@@ -50,6 +50,8 @@
   {"env": "SASHE_ENABLED", "path": ["sashe", "enabled"], "type": "bool", "group": "sashe", "secret": false, "label": "Enabled"},
   {"env": "SASHE_USER_ID", "path": ["sashe", "userId"], "type": "text", "group": "sashe", "secret": false, "label": "User id"},
   {"env": "SASHE_API_KEY", "path": ["sashe", "apiKey"], "type": "text", "group": "sashe", "secret": true, "label": "Api key"},
+  {"env": "STRIPE_ENABLED", "path": ["stripe", "enabled"], "type": "bool", "group": "stripe", "secret": false, "label": "Enabled"},
+  {"env": "STRIPE_SECRET_KEY", "path": ["stripe", "secretKey"], "type": "text", "group": "stripe", "secret": true, "label": "Secret key"},
   {"env": "GLS_API_URL", "path": ["shipping", "gls", "apiUrl"], "type": "text", "group": "gls", "secret": false, "label": "Api url"},
   {"env": "GLS_USERNAME", "path": ["shipping", "gls", "username"], "type": "text", "group": "gls", "secret": false, "label": "Username"},
   {"env": "GLS_PASSWORD", "path": ["shipping", "gls", "password"], "type": "text", "group": "gls", "secret": true, "label": "Password"},

@@ -3,6 +3,7 @@ const etsy = require('./channels/etsy');
 const shopify = require('./channels/shopify');
 const amazon = require('./channels/amazon');
 const sashe = require('./channels/sashe');
+const stripe = require('./channels/stripe');
 const { upsertOrder } = require('./services/orders');
 const { logEvent } = require('./services/events');
 const {
@@ -15,7 +16,7 @@ const {
 } = require('./services/channelState');
 const { performBackup } = require('./services/backup');
 
-const adapters = { etsy, shopify, amazon, sashe };
+const adapters = { etsy, shopify, amazon, sashe, stripe };
 let timer = null;
 let startupTimer = null;
 let stopped = false;

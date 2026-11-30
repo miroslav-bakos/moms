@@ -1,6 +1,6 @@
 (() => {
- const channels={etsy:'Etsy',shopify:'Shopify',amazon:'Amazon',sashe:'SAShE',manual:'Manual',other:'Other'};
- const defaults={etsy:'#f1641e',shopify:'#5e8e3e',amazon:'#232f3e',sashe:'#c0392b',manual:'#0891b2',other:'#6e8fb5'};
+ const channels={etsy:'Etsy',shopify:'Shopify',amazon:'Amazon',sashe:'SAShE',stripe:'Stripe',manual:'Manual',other:'Other'};
+ const defaults={etsy:'#f1641e',shopify:'#5e8e3e',amazon:'#232f3e',sashe:'#c0392b',stripe:'#635bff',manual:'#0891b2',other:'#6e8fb5'};
  let saved={};
  const t=text=>escapeHtml(window.i18n.t(text));
  function channel(order){if(Object.hasOwn(channels,order.channel))return order.channel;const vendor=String(order.vendor||'').toLowerCase();return Object.keys(channels).find(name=>vendor.includes(name))||'other';}

@@ -10,7 +10,7 @@ MOMS is a free, self-hosted application for makers, artists, sole traders and sm
 
 MOMS brings the everyday workflow from incoming order to production and dispatch into one local application:
 
-- **Multichannel orders:** synchronize orders from SAShE, Etsy, Amazon and Shopify, or create orders manually. Review customer delivery details, items, quantities, notes and deadlines; filter orders and work in board, table or archive views.
+- **Multichannel orders:** synchronize orders from SAShE, Etsy, Amazon, Shopify and Stripe Checkout, or create orders manually. Review customer delivery details, items, quantities, notes and deadlines; filter orders and work in board, table or archive views. Stripe order import stores its key in encrypted settings; use a separate read-only restricted key for MOMS where available.
 - **Stock and inventory:** track materials and finished products, record stock receipts and movements, and see what is available, allocated to orders or missing. Plan purchases using material requirements and the shopping list.
 - **Product recipes:** define the materials and quantities needed to make each product, add labour and packaging costs, and map marketplace SKUs to products or product combinations. See how many finished pieces can be used and how many still need production.
 - **Production planning:** organize orders in configurable workflow stages and review requirements by order. Marking production complete consumes stock once; reopening restores the recorded stock snapshot.

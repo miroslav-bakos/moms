@@ -4,7 +4,7 @@ const dateKeys=['created_at','ship_by_date','delivered_at'];
 const valueText=value=>String(value instanceof Date?value.toISOString():value || '');
 function matches(order,filters,getValue){
  const search=String(filters.mobileSearch || '').trim().toLowerCase();
- if(search && ![order.vendor,order.external_order_id,order.order_name,order.source_payload?.order_number,order.skus,order.address,order.tracking_code,order.note].join(' ').toLowerCase().includes(search))return false;
+ if(search && ![order.vendor,order.external_order_id,order.order_name,order.source_payload?.order_number,order.skus,order.address,order.tracking_code,order.note,order.tracking_status,order.current_tracking_status].join(' ').toLowerCase().includes(search))return false;
  for(const key of dateKeys){
   const from=filters[key+'_from'],to=filters[key+'_to'];if(!from&&!to)continue;
   const date=valueText(getValue(order,key)).slice(0,10);
@@ -20,7 +20,7 @@ function compare(a,b,key,direction,getValue,language){
 }
 function boardMatches(order,search,stage=''){
  search=String(search || '').trim().toLowerCase();
- return (!stage || (order.workflow_status || 'new')===stage) && (!search || [order.external_order_id,order.order_name,order.vendor,order.address,order.skus,order.note,order.tracking_code,order.tracking_status].some(value=>String(value || '').toLowerCase().includes(search)));
+ return (!stage || (order.workflow_status || 'new')===stage) && (!search || [order.external_order_id,order.order_name,order.vendor,order.address,order.skus,order.note,order.tracking_code,order.tracking_status,order.current_tracking_status].some(value=>String(value || '').toLowerCase().includes(search)));
 }
 function todayKey() {const now=new Date();return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;}
 function workMatches(order, filters={}, unmapped=[], localDay='') {

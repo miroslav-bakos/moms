@@ -139,6 +139,10 @@ async function listOrders(options = {}, execute = query) {
     whereParts.push('shipped = true');
   }
 
+  if (options.deliveryProblem) {
+    whereParts.push(`shipped = true AND EXISTS (SELECT 1 FROM tracking_cache tc WHERE tc.tracking_code = orders.tracking_code AND tc.status ILIKE '%wrong address%')`);
+  }
+
   if (paginate) {
     const search = String(options.search || '').trim();
     if (search) {
@@ -149,7 +153,8 @@ async function listOrders(options = {}, execute = query) {
         COALESCE(order_name, '') ILIKE ${searchParam} OR COALESCE(skus, '') ILIKE ${searchParam} OR
         COALESCE(address, '') ILIKE ${searchParam} OR COALESCE(tracking_code, '') ILIKE ${searchParam} OR
         COALESCE(note, '') ILIKE ${searchParam} OR COALESCE(shipping_weight::text, '') ILIKE ${searchParam} OR
-        COALESCE(source_payload->>'order_number', '') ILIKE ${searchParam}
+        COALESCE(source_payload->>'order_number', '') ILIKE ${searchParam} OR
+        EXISTS (SELECT 1 FROM tracking_cache tc WHERE tc.tracking_code=orders.tracking_code AND tc.status ILIKE ${searchParam})
       )`);
     }
     for (const col of ['vendor', 'external_order_id', 'skus', 'address', 'tracking_code', 'note', 'shipping_weight','business_outcome']) {
@@ -187,6 +192,7 @@ async function listOrders(options = {}, execute = query) {
   const result = await execute(
     `SELECT orders.*,
        (SELECT state FROM marketplace_dispatches WHERE order_id=orders.id) AS marketplace_dispatch_state,
+       (SELECT status FROM tracking_cache WHERE tracking_code=orders.tracking_code) AS current_tracking_status,
        (SELECT COALESCE(sum(quantity),0) FROM order_lines WHERE order_id=orders.id) AS fulfillment_quantity,
        (SELECT COALESCE(sum(sl.quantity),0) FROM order_shipment_lines sl JOIN order_shipments s ON s.id=sl.shipment_id WHERE s.order_id=orders.id AND s.canceled_at IS NULL) AS fulfilled_quantity
      FROM orders ${whereClause}

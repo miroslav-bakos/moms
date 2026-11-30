@@ -285,6 +285,7 @@
   "Mode": "Režim",
   "Application ID": "ID aplikácie",
   "Refresh token": "Obnovovací token",
+  "Secret key": "Tajný kľúč",
   "Marketplaces": "Trhoviská",
   "set": "nastavené",
   "missing": "chýba",

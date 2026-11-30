@@ -1,5 +1,5 @@
 const {query}=require('../db');
-const channels=['etsy','shopify','amazon','sashe','manual','other'];
+const channels=['etsy','shopify','amazon','sashe','stripe','manual','other'];
 function validate(channel,body={}){
  body=body&&typeof body==='object'&&!Array.isArray(body)?body:{};
  const color=body.background_color,alpha=body.background_alpha;

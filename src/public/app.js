@@ -29,6 +29,8 @@ const state = {
     display_name: ''
   },
   trackingStatuses: {},
+  deliveryProblemCount: 0,
+  deliveryProblemFilterActive: false,
   feedbackEligibility: {},
   archiveLayout: (() => { try { const saved = localStorage.getItem('moms-archive-layout'); return ['cards','table'].includes(saved) ? saved : ''; } catch (_) { return ''; } })(),
   archivePage: 0,
@@ -138,7 +140,7 @@ const sheetColumns = [
   { key: 'shipping_weight', label: 'Weight kg', value: (order) => order.shipping_weight || '', className: 'weight-col', weightEdit: true },
   { key: 'label_created', label: 'Label', value: (order) => order.label_created, showIn: ['open', 'archive'], labelLink: true, filterType: 'bool', className: 'label-col' },
   { key: 'tracking_code', label: 'Tracking Code', value: (order) => order.tracking_code || '', sortable: true, copyable: true, trackingEdit: true },
-  { key: 'tracking_url', label: 'Tracking Link', value: (order) => order.tracking_url || '', link: true, linkText: (order) => order.tracking_status || state.trackingStatuses[order.tracking_code]?.status || 'tracking' },
+  { key: 'tracking_url', label: 'Tracking Link', value: (order) => order.tracking_url || '', link: true, linkText: (order) => `${/wrong address/i.test(order.current_tracking_status || order.tracking_status || state.trackingStatuses[order.tracking_code]?.status || '') ? '! ' : ''}${order.current_tracking_status || order.tracking_status || state.trackingStatuses[order.tracking_code]?.status || 'tracking'}` },
   { key: 'delivered_at', label: 'Delivered At', value: (order) => {
     const d = order.delivered_at || state.trackingStatuses[order.tracking_code]?.deliveredAt;
     if (!d) return '';
@@ -379,6 +381,37 @@ async function loadAuthorizations() {
   state.authorizations = await api('/api/authorizations');
 }
 
+async function loadDeliveryProblemCount() {
+  try {
+    const result = await api('/api/tracking/problems');
+    state.deliveryProblemCount = Number(result.count) || 0;
+  } catch (_) { state.deliveryProblemCount = 0; }
+  document.querySelectorAll('[data-delivery-problem-count]').forEach(el => { el.textContent = state.deliveryProblemCount ? String(state.deliveryProblemCount) : ''; });
+  for (const id of ['deliveryProblemsNav', 'deliveryProblemsMobile']) {
+    const button = document.getElementById(id);
+    if (button) button.hidden = state.deliveryProblemCount === 0;
+  }
+}
+
+async function openDeliveryProblems() {
+  state.deliveryProblemFilterActive = true;
+  state.filters.archive = { mobileSearch: 'wrong address' };
+  state.archivePage = 0;
+  setView('archive');
+  document.getElementById('deliveryProblemFilterNotice').hidden = false;
+  await loadArchiveOrders();
+  renderTables();
+}
+
+async function clearDeliveryProblemFilter() {
+  state.deliveryProblemFilterActive = false;
+  state.filters.archive = {};
+  state.archivePage = 0;
+  document.getElementById('deliveryProblemFilterNotice').hidden = true;
+  await loadArchiveOrders();
+  renderTables();
+}
+
 async function loadArchiveOrders() {
  try {
   const params = new URLSearchParams({
@@ -390,6 +423,7 @@ async function loadArchiveOrders() {
   const filters = state.filters.archive || {};
   const search = String(filters.mobileSearch || '').trim();
   if (search) params.set('search', search);
+  if (state.deliveryProblemFilterActive) params.set('delivery_problem', 'true');
   for (const col of ['vendor', 'external_order_id', 'skus', 'address', 'tracking_code', 'note', 'shipping_weight','business_outcome']) {
     const v = String(filters[col] || '').trim();
     if (v) params.set(col, v);
@@ -533,6 +567,7 @@ async function loadTrackingStatuses({ force = false } = {}) {
   try {
     const fresh = await api(`/api/tracking/statuses?codes=${encodeURIComponent(codes.join(','))}${force ? '&refresh=true' : ''}`);
     Object.assign(state.trackingStatuses, fresh);
+    await loadDeliveryProblemCount();
     renderTables();
     for (const order of allOrders) {
       if (!order.tracking_code || order.delivered_at) continue;
@@ -557,6 +592,7 @@ async function loadTrackingStatuses({ force = false } = {}) {
     if (force) throw error;
     // silently ignore - links fall back to 'tracking'
   }
+  await loadDeliveryProblemCount();
 }
 
 function loadFeedbackEligibility() {}
@@ -745,7 +781,7 @@ function renderAuthorizations() {
   loadApplicationSettings(true);
   const root = document.getElementById('authCards');
   root.innerHTML = '';
-  const channels = ['etsy', 'shopify', 'sashe', 'amazon'];
+  const channels = ['etsy', 'shopify', 'sashe', 'amazon', 'stripe'];
 
   for (const channel of channels) {
     const auth = state.authorizations ? state.authorizations[channel] : null;
@@ -836,6 +872,8 @@ function renderAuthDetails(channel, auth, channelState, channelConfig) {
     rows.push(['Marketplaces', escapeHtml(Object.keys(auth.marketplaceIds || {}).join(', '))]);
   }
 
+  if (channel === 'stripe' && auth) rows.push(['Secret key', auth.configured ? 'set (encrypted in MOMS settings)' : 'missing']);
+
   return `<label class="toggle channel-sync-switch"><input type="checkbox" role="switch" aria-label="${channel}: ${escapeHtml(window.i18n.t('Synchronization enabled'))}" data-channel="${channel}">${window.i18n.t('Synchronization enabled')}</label><span class="error" role="status" data-sync-error></span><dl>${rows.map(([label, value]) => `<dt>${label}</dt><dd>${value || ''}</dd>`).join('')}</dl>`;
 }
 
@@ -865,6 +903,8 @@ function renderAuthActions(channel, auth) {
   if (channel === 'sashe') {
     return `<button class="secondary" type="button" data-poll="sashe">Poll Now</button>`;
   }
+
+  if (channel === 'stripe') return `<button class="secondary" type="button" data-poll="stripe">Poll Now</button><span class="hint">Imports completed Jacob’s Montessori Stripe Checkout orders.</span>`;
 
   return '';
 }
@@ -1038,6 +1078,7 @@ function renderOrderGrid(view, orders, targetId, countId) {
   }
   filterToolbar.querySelector('[data-clear-order-filters]').addEventListener('click', async () => {
     state.filters[view] = {};
+    if (isArchive) { state.deliveryProblemFilterActive = false; document.getElementById('deliveryProblemFilterNotice').hidden = true; }
     if (isArchive) { clearTimeout(archiveDebounceTimer); state.archivePage = 0; await loadArchiveOrders(); }
     renderTables();
     document.getElementById(targetId).querySelector('[data-column-filters],input[type="search"]')?.focus();
@@ -1429,7 +1470,8 @@ function renderCell(order, column, view) {
 
   if (column.link) {
     const linkText = typeof column.linkText === 'function' ? column.linkText(order) : column.linkText;
-    return `<td${className}>${value ? `<a href="${escapeHtml(value)}" target="_blank" rel="noreferrer">${escapeHtml(linkText)}</a>` : ''}</td>`;
+    const problem = column.key === 'tracking_url' && /wrong address/i.test(order.current_tracking_status || order.tracking_status || state.trackingStatuses[order.tracking_code]?.status || '');
+    return `<td${className}>${value ? `<a class="${problem ? 'delivery-problem-text' : ''}" href="${escapeHtml(value)}" target="_blank" rel="noreferrer">${problem ? '<span class="delivery-problem-mark" aria-label="Delivery problem">!</span> ' : ''}${escapeHtml(linkText.replace(/^! /,''))}</a>` : ''}</td>`;
   }
 
   if (column.vendorBadge) {
@@ -1497,13 +1539,14 @@ function renderOrderCard(order, view, isPinned) {
     : `<button class="label-upload-btn" type="button" data-id="${order.id}" title="Upload label">${uploadSvg}</button>`;
 
   const trackingUrl = order.tracking_url || '';
-  const trackingStatus = order.tracking_status || state.trackingStatuses[order.tracking_code]?.status || '';
+  const trackingStatus = order.current_tracking_status || order.tracking_status || state.trackingStatuses[order.tracking_code]?.status || '';
+  const hasDeliveryProblem = /wrong address/i.test(trackingStatus);
   const trackingNumberEl = `<span class="card-tracking-number"><span class="card-meta-label">Tracking #</span><span class="card-tracking-value"> ${order.tracking_code
     ? `<button class="tracking-number-copy" type="button" data-copy="${escapeHtml(order.tracking_code)}" title="Copy tracking number">${escapeHtml(order.tracking_code)}</button>`
     : '<span class="muted">Not set</span>'}<button class="tracking-edit-btn" type="button" data-id="${order.id}" title="Edit tracking" aria-label="Edit tracking">${editSvg}</button></span></span>`;
   const trackingInfoEl = trackingUrl
-    ? `<span class="card-tracking-info"><span class="card-meta-label">Tracking status</span> <a href="${escapeHtml(trackingUrl)}" target="_blank" rel="noreferrer" class="card-tracking-link">${escapeHtml(trackingStatus || 'Track package')}</a></span>`
-    : `<span class="card-tracking-info"><span class="card-meta-label">Tracking status</span> ${escapeHtml(trackingStatus || 'No status yet')}</span>`;
+    ? `<span class="card-tracking-info"><span class="card-meta-label">Tracking status</span> <a href="${escapeHtml(trackingUrl)}" target="_blank" rel="noreferrer" class="card-tracking-link${hasDeliveryProblem ? ' delivery-problem-text' : ''}">${hasDeliveryProblem ? '<span class="delivery-problem-mark" aria-label="Delivery problem">!</span> ' : ''}${escapeHtml(trackingStatus || 'Track package')}</a></span>`
+    : `<span class="card-tracking-info"><span class="card-meta-label">Tracking status</span> <span class="${hasDeliveryProblem ? 'delivery-problem-text' : ''}">${hasDeliveryProblem ? '<span class="delivery-problem-mark" aria-label="Delivery problem">!</span> ' : ''}${escapeHtml(trackingStatus || 'No status yet')}</span></span>`;
 
   const note = order.note || '';
   const noteEl = `<div class="card-note"><span class="note-text${note ? '' : ' muted'}">${escapeHtml(note ? note.split('\n')[0] : 'Add a note')}</span><button class="note-edit-btn" type="button" data-id="${order.id}" data-note="${escapeHtml(note)}" aria-label="${note ? 'Edit note' : 'Add note'}">${editSvg}</button></div>`;
@@ -1670,7 +1713,7 @@ function workflowStatusIcon(status) {
 
 function boardChannelClass(order) {
   const channel = `${order.channel || ''} ${order.vendor || ''}`.toLowerCase();
-  const name = ['etsy', 'shopify', 'amazon', 'sashe', 'manual'].find((value) => channel.includes(value));
+  const name = ['etsy', 'shopify', 'amazon', 'sashe', 'stripe', 'manual'].find((value) => channel.includes(value));
   return `vendor-${name || 'other'}`;
 }
 
@@ -1766,13 +1809,14 @@ function renderShopifyPayment(order) {
 function renderBoardTracking(order) {
   if(!order.tracking_code && !order.tracking_url && !order.tracking_status) return '';
   const tracking = state.trackingStatuses[order.tracking_code] || {};
-  const status = order.tracking_status || tracking.status || 'No status yet';
+  const status = order.current_tracking_status || order.tracking_status || tracking.status || 'No status yet';
+  const hasDeliveryProblem = /wrong address/i.test(status);
   const number = escapeHtml(order.tracking_code || 'Not set');
   const url = order.tracking_url || '';
   const deliveredAt = order.delivered_at || tracking.deliveredAt;
   return `<div class="board-tracking"><div class="board-data-field"><span class="card-meta-label">Tracking #</span>
     <div class="board-tracking-number">${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noreferrer" draggable="false">${number}</a>` : number}${order.tracking_code ? `<button type="button" class="copy-btn board-tracking-copy" data-copy="${escapeHtml(order.tracking_code)}" title="Copy tracking number" aria-label="Copy tracking number">${clipboardSvg}</button>` : ''}</div>
-    </div><div class="board-data-field"><span class="card-meta-label">Tracking status</span><div>${escapeHtml(status)}</div></div>
+    </div><div class="board-data-field"><span class="card-meta-label">Tracking status</span><div class="${hasDeliveryProblem ? 'delivery-problem-text' : ''}">${hasDeliveryProblem ? '<span class="delivery-problem-mark" aria-label="Delivery problem">!</span> ' : ''}${escapeHtml(status)}</div></div>
     ${deliveredAt ? `<div class="muted board-data-wide"><span>Delivered</span> ${escapeHtml(fmtDate(deliveredAt))}</div>` : ''}</div>`;
 }
 
@@ -2299,7 +2343,7 @@ function renderMarketing() {
   if (!sales) { root.innerHTML = ''; return; }
   const money = (amount, currency) => escapeHtml(fmtCurrency(amount, currency));
   const currencyName = currency => currency || window.i18n.t('Unknown currency');
-  const channelName = channel => ({amazon:'Amazon',etsy:'Etsy',shopify:'Shopify',sashe:'SAShE',manual:window.i18n.t('Manual')})[channel] || channel;
+  const channelName = channel => ({amazon:'Amazon',etsy:'Etsy',shopify:'Shopify',sashe:'SAShE',stripe:'Stripe',manual:window.i18n.t('Manual')})[channel] || channel;
   const currencyCards = (sales.currencies || []).map(item => `<article class="sales-summary-card"><span data-no-translate>${escapeHtml(currencyName(item.currency))}</span><strong data-no-translate>${money(item.total,item.currency)}</strong><span>Order totals</span><small><span>Average order value</span> <span data-no-translate>${money(item.average,item.currency)}</span></small></article>`).join('');
   const channelCards = (sales.channels || []).map(item => `<article class="marketing-channel-card"><div class="marketing-channel-name" data-no-translate>${escapeHtml(channelName(item.channel))} · ${escapeHtml(currencyName(item.currency))}</div><div class="marketing-channel-revenue" data-no-translate>${money(item.totalRevenue,item.currency)}</div><div class="marketing-channel-meta"><span data-no-translate>${item.orderCount}</span><span>orders</span><span>·</span><span>Average</span><span data-no-translate>${money(item.avgOrderValue,item.currency)}</span></div></article>`).join('');
   const monthly = new Map();
@@ -2405,6 +2449,7 @@ async function refresh() {
   renderAccessLogs();
   renderAuditLogs();
   loadTrackingStatuses();
+  loadDeliveryProblemCount();
   loadFeedbackEligibility();
   updateLastApiUpdate();
 }
@@ -3297,6 +3342,7 @@ document.getElementById('refreshTracking').addEventListener('click', async (even
       Object.assign(state.trackingStatuses, fresh);
       renderTables();
     }
+    await loadDeliveryProblemCount();
   } catch (err) {
     alert(`Failed: ${err.message}`);
   } finally {
@@ -3638,6 +3684,7 @@ document.addEventListener('keydown', (event) => {
 let settingsLoading = false;
 let settingsSaving = false;
 let settingsRequest = 0;
+let settingsRestartPending = false;
 function applicationSettingsDirty(form) {
   return [...form.querySelectorAll('[name]')].some(input=>input.value!==input.dataset.originalValue) || [...form.querySelectorAll('[data-clear]')].some(input=>input.checked);
 }
@@ -3655,6 +3702,8 @@ function setSettingsBusy(group) {
     if(form.dataset.settingsGroup===group)form.querySelectorAll('[name],[data-clear]').forEach(input=>input.disabled=settingsSaving);
     updateSettingsDraft(form);
   });
+  const restartButton=document.getElementById('restartApplication');
+  if(restartButton)restartButton.disabled=settingsSaving||!settingsRestartPending;
 }
 async function loadApplicationSettings(force = false) {
   const root = document.getElementById('applicationSettings');
@@ -3667,12 +3716,15 @@ async function loadApplicationSettings(force = false) {
 }
 function renderApplicationSettings(fields, savedGroup) {
   const root = document.getElementById('applicationSettings');
+  settingsRestartPending=fields.some(field=>field.pending);
+  const restartButton=document.getElementById('restartApplication');
+  if(restartButton)restartButton.disabled=settingsSaving||!settingsRestartPending;
   const drafts = [];
   root.querySelectorAll('form').forEach(form => {
     if (form.dataset.settingsGroup === savedGroup) return;
     drafts.push({ group: form.dataset.settingsGroup, open: form.closest('details').open, message: form.querySelector('[data-settings-message]').textContent, values: [...form.querySelectorAll('[name]')].filter(input => input.value !== input.dataset.originalValue).map(input => [input.name, input.value]), clears: [...form.querySelectorAll('[data-clear]')].filter(input => input.checked).map(input => input.dataset.clear) });
   });
-  const groups = { application: 'Application, login and synchronization', etsy: 'Etsy', shopify: 'Shopify', amazon: 'Amazon', sashe: 'SAShE', gls: 'GLS', posta: 'Slovenská pošta' };
+  const groups = { application: 'Application, login and synchronization', etsy: 'Etsy', shopify: 'Shopify', amazon: 'Amazon', sashe: 'SAShE', stripe: 'Stripe', gls: 'GLS', posta: 'Slovenská pošta' };
   const help = {
     application: 'Changes apply after restart. For a changed port, also update the host port mapping. Keep a configuration backup before changing the database or application secret.',
     etsy: 'Enter the application key and shop ID, register the same callback URL in Etsy, then restart and use Authorize. <a href="https://developers.etsy.com/documentation/" target="_blank" rel="noopener noreferrer">Etsy API documentation</a>',
@@ -3727,6 +3779,28 @@ function renderApplicationSettings(fields, savedGroup) {
     });
   });
 }
+
+document.getElementById('restartApplication').addEventListener('click',async event=>{
+  const button=event.currentTarget,status=document.getElementById('restartApplicationStatus');
+  if(settingsSaving||[...document.querySelectorAll('#applicationSettings form')].some(applicationSettingsDirty)){
+    status.textContent='Save or discard unsaved settings before restarting.';return;
+  }
+  if(!confirm('Restart MOMS now to apply the saved settings? Active synchronization will finish first.'))return;
+  button.disabled=true;status.textContent='Restarting MOMS. Reconnecting…';
+  try{
+    const before=await fetch('/health',{cache:'no-store'}).then(response=>response.json());
+    await api('/restart',{method:'POST'});
+    const deadline=Date.now()+120000;
+    while(Date.now()<deadline){
+      await new Promise(resolve=>setTimeout(resolve,1000));
+      try{
+        const response=await fetch('/health',{cache:'no-store'});
+        if(response.ok){const current=await response.json();if(current.startedAt&&current.startedAt!==before.startedAt){location.reload();return;}}
+      }catch(_){ }
+    }
+    throw new Error('MOMS has not come back yet. Check the host service before trying again.');
+  }catch(error){status.textContent=error.message;button.disabled=!settingsRestartPending;}
+});
 
 window.addEventListener('languagechange', () => {
   renderOrderBoard();
@@ -3968,6 +4042,10 @@ document.querySelectorAll('[data-archive-layout]').forEach(button => button.addE
   try { localStorage.setItem('moms-archive-layout', state.archiveLayout); } catch (_) {}
   renderTables();
 }));
+
+document.getElementById('deliveryProblemsNav').addEventListener('click', openDeliveryProblems);
+document.getElementById('deliveryProblemsMobile').addEventListener('click', openDeliveryProblems);
+document.getElementById('clearDeliveryProblemFilter').addEventListener('click', clearDeliveryProblemFilter);
 
 document.getElementById('mobileMoreMenu').addEventListener('keydown',event=>{
   if(event.key!=='Tab') return;

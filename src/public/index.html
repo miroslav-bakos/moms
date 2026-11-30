@@ -44,6 +44,7 @@
           <button class="tab nav-link" type="button" data-view="marketing"><svg class="desktop-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10m8 10V4m8 16v-7"/></svg><span class="desktop-nav-label">Sales</span></button>
           <button class="tab nav-link" type="button" data-view="open" hidden>Open Orders</button>
           <button class="tab nav-link" type="button" data-view="archive" hidden>Archived Orders</button>
+          <button id="deliveryProblemsNav" class="tab nav-link delivery-problems-nav" type="button" hidden><span class="delivery-problem-mark" aria-hidden="true">!</span><span class="desktop-nav-label">Delivery problems</span><span class="delivery-problem-count" data-delivery-problem-count></span></button>
           <button class="tab nav-link" type="button" data-view="scan"><svg class="desktop-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M7 7v10m3-10v10m4-10v10m3-10v10"/></svg><span class="desktop-nav-label">Scan</span></button><button class="tab nav-link" type="button" data-view="batch"><svg class="desktop-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg><span class="desktop-nav-label">Batch</span></button><button class="tab nav-link" type="button" data-view="inventory"><svg class="desktop-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4v13H3zM3 7h18M8 12h8v8"/></svg><span class="desktop-nav-label">Inventory</span></button>
           <button class="tab nav-link" type="button" data-view="settings"><svg class="desktop-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16M8 3v6M16 9v6M10 15v6"/></svg><span class="desktop-nav-label">Configuration</span></button>
         </nav>
@@ -159,7 +160,7 @@
         <section id="archiveView" class="view">
           <div class="orders-view-switch" role="group" aria-label="Order view"><button type="button" class="secondary" data-orders-view="board">Cards</button><button type="button" class="secondary" data-orders-view="open">Table</button><button type="button" class="secondary" data-orders-view="archive">Archive</button></div>
           <div class="section-head">
-            <h2>Archived Orders</h2><div class="orders-view-switch" role="group" aria-label="Archive layout"><button type="button" class="secondary" data-archive-layout="cards">Cards</button><button type="button" class="secondary" data-archive-layout="table">Table</button></div>
+            <div><h2>Archived Orders</h2><p id="deliveryProblemFilterNotice" class="delivery-problem-notice" hidden>Showing shipped orders with a tracking status containing 'wrong address'. <button type="button" class="secondary" id="clearDeliveryProblemFilter">Show all archived orders</button></p></div><div class="orders-view-switch" role="group" aria-label="Archive layout"><button type="button" class="secondary" data-archive-layout="cards">Cards</button><button type="button" class="secondary" data-archive-layout="table">Table</button></div>
             <div class="actions">
               <button id="refreshArchive" class="secondary icon-btn" type="button" title="Refresh">↻</button>
               <details class="orders-tools"><summary>Order tools</summary><div class="orders-tools-menu">              <button id="refreshTracking" class="secondary" type="button">Refresh Tracking</button>
@@ -275,9 +276,13 @@
                 <p class="section-kicker">Configuration</p>
                 <h2>Application settings</h2>
               </div>
-              <button id="refreshAuth" class="secondary" type="button">Refresh</button>
+              <div class="card-actions">
+                <button id="refreshAuth" class="secondary" type="button">Refresh</button>
+                <button id="restartApplication" class="secondary" type="button" disabled>Restart MOMS to apply saved changes</button>
+              </div>
             </div>
-            <p class="muted">Manage application settings below. Synchronization switches apply immediately; other saved changes apply after restarting the application. Empty secret fields keep the saved value; use Clear to remove a secret.</p>
+            <p class="muted">Manage application settings below. Synchronization switches apply immediately; other saved changes apply after restart. Save your changes, then use Restart MOMS here. Empty secret fields keep the saved value; use Clear to remove a secret.</p>
+            <p id="restartApplicationStatus" role="status"></p>
             <button id="restartLocalSetup" type="button" class="secondary">Local setup guide</button>
             <button id="connectPhone" type="button" class="secondary">Connect phone</button>
             <button id="enablePush" type="button" class="secondary">Enable notifications on this device</button>
@@ -385,6 +390,7 @@
       <div class="mobile-more-handle"></div>
       <header><div><p class="section-kicker" id="mobileBrandName" data-no-translate>MOMS</p><h2 id="mobileMoreTitle">More sections</h2></div><button id="closeMobileMore" class="secondary mobile-menu-close" type="button" aria-label="Close menu">×</button></header>
       <div class="mobile-more-grid">
+        <button id="deliveryProblemsMobile" class="tab nav-link mobile-menu-link delivery-problems-mobile" type="button" hidden><span class="mobile-menu-icon delivery-problem-mark" aria-hidden="true">!</span><span>Delivery problems</span><span class="delivery-problem-count" data-delivery-problem-count></span></button>
         <button class="tab nav-link mobile-menu-link" type="button" data-view="archive" hidden><span class="mobile-menu-icon">▤</span><span>Archive</span></button>
         <button class="tab nav-link mobile-menu-link" type="button" data-view="inventory"><span class="mobile-menu-icon">▤</span><span>Inventory</span></button>
         <button class="tab nav-link mobile-menu-link" type="button" data-view="scan"><span class="mobile-menu-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M7 7v10m3-10v10m4-10v10m3-10v10"/></svg></span><span>Scan</span></button><button class="tab nav-link mobile-menu-link" type="button" data-view="batch"><span class="mobile-menu-icon">▦</span><span>Batch</span></button>
@@ -451,7 +457,7 @@
     <script src="/accounting-export.js?v=1"></script>
     <script src="/marketplace-balances.js?v=5"></script>
     <script src="/workflow-dispatch.js?v=2"></script>
-    <script src="/app.js?v=20261015-label-replace"></script>
+    <script src="/app.js?v=20261130-delivery-alerts"></script>
     <script src="/vendor/zxing-browser-0.2.1.min.js"></script>
     <script src="/parcel-code-reader.js?v=5"></script>
     <script src="/scan.js?v=14"></script>

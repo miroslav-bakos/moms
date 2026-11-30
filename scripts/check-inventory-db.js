@@ -367,7 +367,7 @@ module.exports=async function checkInventoryDatabase(root, db) {
  const sorted=await listOrders({ids:[oldDispatch,newDispatch],status:'archive'});assert.equal(sorted[0].id,newDispatch);await updateOrderFlags(oldDispatch,{note:'Later edit must not reorder dispatch'});assert.equal((await listOrders({ids:[oldDispatch,newDispatch],sortKey:'dispatched_at'}))[0].id,newDispatch);
  console.log('PASS shipped workflow confirmation, automatic full shipment, legacy source IDs/snapshots, no duplicate retry, existing Amazon reconciliation and persistent latest dispatch sorting');
  const appearance=require(path.join(root,'src/services/marketplaceAppearance'));
- assert.equal((await appearance.list()).length,6);
+ const appearanceRows=await appearance.list();assert.equal(appearanceRows.length,7);assert(appearanceRows.some(row=>row.channel==='stripe'),'Stripe appearance is available');
  await Promise.all([appearance.save('etsy',{background_color:'#AABBCC',background_alpha:0.25}),appearance.save('amazon',{background_color:'#112233',background_alpha:0.5})]);
  assert.equal((await appearance.list()).find(r=>r.channel==='etsy').background_color,'#aabbcc');
  await appearance.save('etsy',{background_color:null,background_alpha:0.15});

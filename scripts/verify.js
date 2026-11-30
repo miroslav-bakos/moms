@@ -7,7 +7,7 @@ const root = path.resolve(__dirname, '..');
 const checks = {
   harness: ['harness'],
   sync: ['marketplace-dispatch-channels', 'marketplace-dispatch', 'channel-enabling', 'scheduler', 'lifecycle', 'channel-pagination', 'amazon-sashe-sync', 'marketplace-balances'],
-  settings: ['service-diagnostics', 'data-paths', 'desktop', 'desktop-postgres', 'desktop-install', 'tailscale', 'web-push', 'application-settings', 'localization', 'branding', 'mobile-connect'],
+  settings: ['service-diagnostics', 'data-paths', 'desktop', 'desktop-postgres', 'desktop-install', 'tailscale', 'web-push', 'application-settings', 'app-restart', 'localization', 'branding', 'mobile-connect'],
   orders: ['accounting-export', 'order-workflow', 'order-export', 'open-export', 'order-print', 'thailand-address'],
   inventory: ['setup-trial', 'cost-math', 'vat', 'profitability', 'production-math', 'dashboard-pins', 'shopping-export'],
   backup: ['private-cache', 'backup-copy', 'backup-bundle', 'backup-origin', 'label-retention']
@@ -46,7 +46,7 @@ function groups() {
     const matches = Object.keys(checks).filter(group => ({
       harness: /scripts\/verify|scripts\/harness|check-harness/,
       sync: /channels\/|scheduler|channelState|marketplaceBalances|check-(channel|scheduler|amazon-sashe)/,
-      settings: /paths\.js|data-paths|desktop|settings\/|config\.js|branding|mobileConnect|localization|locales\/|i18n/,
+      settings: /paths\.js|data-paths|desktop|appRestart|app-restart|settings\/|config\.js|branding|mobileConnect|localization|locales\/|i18n/,
       orders: /orders\.js|order(Print|Export|Import|Workflow)|countries|thailand|workflow|check-order/,
       inventory: /inventory|costMath|orderCosts|cost-math|dashboardPins|productionMath|production-math|dashboard-pins/,
       backup: /backup|sameOrigin|maintenance/

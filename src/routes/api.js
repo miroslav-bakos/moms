@@ -25,6 +25,7 @@ const { printGlsLabels, printPostaLabels, getProductMap, getOrdersByIds } = requ
 const { fetchTrackingStatus } = require('../services/tracking');
 const { getChannelRoi, getRevenueTimeline, getSalesOverview, getOpenOrderValue } = require('../services/analytics');
 const { requestFeedback, getSolicitationEligibility } = require('../channels/amazon');
+const appRestart = require('../services/appRestart');
 const { listPrepBatches, getPrepBatch, createPrepBatch, addOrdersToPrepBatch, deletePrepBatch } = require('../services/prepBatches');
 
 const router = express.Router();
@@ -115,6 +116,11 @@ router.patch('/application-settings', async (req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json(settings);
   } catch (error) { next(error); }
+});
+router.post('/restart', (req, res) => {
+  const mode = appRestart.modeFor();
+  if (!mode) return res.status(409).json({ error: 'This MOMS installation must be restarted by its host service manager.' });
+  appRestart.schedule(mode, res);
 });
 
 
@@ -214,6 +220,7 @@ function channelConfigured(channel) {
     );
   }
   if (channel === 'sashe') return Boolean(config.sashe.userId && config.sashe.apiKey);
+  if (channel === 'stripe') return Boolean(config.stripe.secretKey);
   return false;
 }
 
@@ -230,6 +237,7 @@ router.get('/config', async (req, res) => {
       etsy: { envEnabled: config.etsy.enabled, configured: channelConfigured('etsy') },
       shopify: { envEnabled: config.shopify.enabled, configured: channelConfigured('shopify') },
       sashe: { envEnabled: config.sashe.enabled, configured: channelConfigured('sashe') },
+      stripe: { envEnabled: config.stripe.enabled, configured: channelConfigured('stripe') },
       amazon: {
         envEnabled: config.amazon.enabled,
         configured: channelConfigured('amazon'),
@@ -453,6 +461,7 @@ router.get('/orders', async (req, res, next) => {
       offset: req.query.offset,
       activeOnly: req.query.active !== 'false',
       status: req.query.status || '',
+      deliveryProblem: req.query.delivery_problem === 'true',
       paginate,
       complete: req.query.complete === 'true',
       pinnedOnly: req.query.pinned === 'true'
@@ -518,6 +527,7 @@ router.get('/authorizations', async (req, res, next) => {
         authorized: channelConfigured('sashe'),
         userId: config.sashe.userId || ''
       },
+      stripe: { configured: channelConfigured('stripe'), authorized: channelConfigured('stripe') },
       amazon: {
         configured: channelConfigured('amazon'),
         authorized: Boolean(config.amazon.refreshToken || tokens.amazon_lwa),
@@ -838,6 +848,16 @@ router.post('/import/orders', importOrigin, async (req, res, next) => {
     const legacyCsv=rows.map(row=>row.map(cell=>'\"'+cell.value.replace(/\"/g,'\"\"')+'\"').join(',')).join('\n');
     res.json(await service.commitImport({filename:'legacy.csv',base64:Buffer.from(legacyCsv).toString('base64'),hasHeader:/^vendor$/i.test(rows[0]?.[0]?.value||''),mapping,defaultArchived:true,duplicatePolicy:'skip',confirmed:true}));
   } catch(error) { next(error); }
+});
+
+router.get('/tracking/problems', async (req, res, next) => {
+  try {
+    const result = await query(`SELECT COUNT(*)::int AS count FROM orders o
+      WHERE o.shipped = true AND EXISTS (SELECT 1 FROM tracking_cache tc
+        WHERE tc.tracking_code = o.tracking_code AND tc.status ILIKE '%wrong address%')`);
+    res.set('Cache-Control', 'no-store');
+    res.json({ count: Number(result.rows[0]?.count) || 0 });
+  } catch (error) { next(error); }
 });
 
 router.get('/tracking/statuses', async (req, res, next) => {

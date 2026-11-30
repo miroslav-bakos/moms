@@ -3021,3 +3021,12 @@ kbd { padding: 3px 6px; border: 1px solid var(--line); border-radius: 5px; backg
 #scanTorch[aria-pressed="true"] {background:var(--accent);color:var(--accent-contrast);border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 30%,transparent);}
 
 .vat-fields{min-width:0;margin:18px 0;padding:14px;border:1px solid var(--border,#d3d8df);border-radius:12px}.vat-fields select,.vat-fields input{max-width:100%;min-width:0}.vat-fields legend{font-weight:600}
+
+
+/* Shipped orders whose carrier status needs address correction. */
+.delivery-problems-nav { color: var(--address-alert); }
+.delivery-problem-mark { display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; flex: 0 0 17px; border-radius: 50%; background: var(--address-alert); color: #fff; font-size: 12px; font-weight: 800; line-height: 1; }
+.delivery-problem-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: var(--address-alert); color: #fff; font-size: 11px; font-weight: 700; }
+.delivery-problem-text { color: var(--address-alert); font-weight: 700; }
+.delivery-problem-notice { margin: -8px 0 8px; color: var(--address-alert); font-size: 13px; }
+.delivery-problem-notice button { margin-left: 8px; padding: 4px 8px; font-size: 12px; }

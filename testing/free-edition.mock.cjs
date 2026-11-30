@@ -18,7 +18,7 @@ for(const width of [1440,390])for(const lang of ['en','sk']){
  for(const hash of ['#competition','#seo','#settings/competition']){await page.evaluate(hash=>{location.hash=hash;},hash);await page.waitForTimeout(50);}
  assert(!calls.some(url=>url.startsWith('/api/competition')||url.startsWith('/api/seo')));
  await page.evaluate(async()=>{setView('settings');setSettingsTab('auth');await loadApplicationSettings();});
- assert((await page.locator('[data-settings-group]').evaluateAll(elements=>elements.map(e=>e.dataset.settingsGroup))).every(group=>['application','etsy','shopify','amazon','sashe','gls','posta'].includes(group)));assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ assert((await page.locator('[data-settings-group]').evaluateAll(elements=>elements.map(e=>e.dataset.settingsGroup))).every(group=>['application','etsy','shopify','amazon','sashe','stripe','gls','posta'].includes(group)));assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  assert.deepEqual(errors,[]);await page.close();
 }console.log('PASS free edition navigation/settings EN/SK desktop/390px, no removed-section requests or browser errors.');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.close());

@@ -17,6 +17,10 @@ class Supervisor extends EventEmitter {
     try { child = this.spawn(); } catch (_) { this.failed(); return; }
     this.child = child;
     child.on('message', message => {
+      if (this.child === child && !this.stopping && message?.type === 'moms-restart') {
+        try { this.restart(); } catch (_) {}
+        return;
+      }
       if (this.child === child && !this.stopping && !this.restartPending && message?.type === 'moms-ready') {
         if(Number.isInteger(message.port)&&message.port>0&&message.port<=65535)this.port=message.port;
         this.secure=message.secure===true;
