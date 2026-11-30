@@ -1,6 +1,6 @@
 {
   "name": "local-orders-app",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "type": "commonjs",
   "scripts": {
@@ -25,7 +25,7 @@
     "unzipper": "^0.10.14",
     "web-push": "3.6.7"
   },
-  "author": "Miroslav Bako\u0161 <miroslav@miroslavbakos.com>",
+  "author": "Miroslav Bakoš <miroslav@miroslavbakos.com>",
   "license": "GPL-3.0-only",
   "overrides": {
     "proxy-addr": "2.0.8",
