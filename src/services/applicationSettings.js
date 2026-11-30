@@ -4,7 +4,7 @@ const schema = require('../settings/schema.json');
 const store = require('../settings/store');
 const { withClient } = require('../db');
 const { listChannelState, setChannelEnabled } = require('./channelState');
-function enabledField(field) { return ['etsy', 'shopify', 'amazon', 'sashe'].includes(field.group) && field.env.endsWith('_ENABLED'); }
+function enabledField(field) { return ['etsy', 'shopify', 'amazon', 'sashe', 'stripe'].includes(field.group) && field.env.endsWith('_ENABLED'); }
 function valueOf(field) { return field.path.reduce((obj, key) => obj[key], config); }
 function stringValue(field) {
   const value = valueOf(field);
@@ -38,6 +38,7 @@ function validate(env, value) {
   if (env === 'APP_SECRET' && value.length < 24) throw invalid('Application secret needs at least 24 characters.');
   if (env === 'SHOPIFY_SHOP_DOMAIN' && value && !/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i.test(value)) throw invalid('Enter shopname.myshopify.com without a protocol or path.');
   if (env === 'SHOPIFY_AUTH_MODE' && !['oauth','client_credentials'].includes(value)) throw invalid('Shopify mode must be oauth or client_credentials.');
+  if (env === 'STRIPE_SECRET_KEY' && value && !/^(?:sk|rk)_(?:test|live)_[A-Za-z0-9]+$/.test(value)) throw invalid('Enter a Stripe test or live secret key.');
   if (env === 'AMAZON_AUTH_MODE' && !['private','public'].includes(value)) throw invalid('Amazon mode must be private or public.');
   if (env === 'AMAZON_REGION_GROUP' && !['eu','na','fe'].includes(value)) throw invalid('Amazon region must be eu, na or fe.');
   if (field.type === 'map' && value && !value.split(',').every(entry => /^[a-z0-9_-]+:[A-Z0-9]+$/i.test(entry.trim()))) throw invalid('Use marketplace entries such as de:A1PA6795UKMFR9.');
@@ -64,6 +65,7 @@ async function saveApplicationSettings(values) {
   const saved = store.read();
   const previousSaved = JSON.parse(JSON.stringify(saved));
   const effective = { ...active, ...saved.values, ...patch };
+  if (effective.STRIPE_ENABLED === 'true' && !effective.STRIPE_SECRET_KEY) throw invalid('Set the Stripe secret key before enabling Stripe synchronization.');
   if (Boolean(effective.APP_BASIC_AUTH_USER) !== Boolean(effective.APP_BASIC_AUTH_PASSWORD)) throw invalid('Set both a login name and password, or clear both.');
   if (!effective.APP_BASIC_AUTH_USER || !effective.APP_BASIC_AUTH_PASSWORD) throw invalid('Configure a login name and password before editing application settings.');
   if (effective.APP_BASIC_AUTH_USER.includes(':')) throw invalid('Login name cannot contain a colon.');
@@ -73,7 +75,7 @@ async function saveApplicationSettings(values) {
     saved.keyHistory = [...new Set([...(saved.keyHistory || []), config.appSecret])].filter(Boolean);
   }
   const invalidations = new Set(saved.invalidations || []);
-  for (const channel of ['etsy', 'shopify', 'amazon']) {
+  for (const channel of ['etsy', 'shopify', 'amazon', 'stripe']) {
     const identityFields = schema.filter(field => field.group === channel && /AUTH_MODE|CLIENT|SHOP_ID|SHOP_DOMAIN|APPLICATION_ID|ACCESS_TOKEN|REFRESH_TOKEN/.test(field.env));
     if (identityFields.some(field => Object.hasOwn(patch, field.env) && patch[field.env] !== (saved.values[field.env] ?? active[field.env]))) invalidations.add(channel);
   }
@@ -105,7 +107,10 @@ async function prepareApplicationSettings() {
   await withClient(async client => {
     await client.query('BEGIN');
     try {
-      for (const channel of saved.invalidations || []) await client.query('DELETE FROM oauth_tokens WHERE channel = $1', [channel]);
+      for (const channel of saved.invalidations || []) {
+        const tokenChannels = channel === 'amazon' ? ['amazon', 'amazon_lwa'] : [channel];
+        for (const tokenChannel of tokenChannels) await client.query('DELETE FROM oauth_tokens WHERE channel = $1', [tokenChannel]);
+      }
       const tokens = await client.query('SELECT channel, token_ciphertext FROM oauth_tokens FOR UPDATE');
       for (const token of tokens.rows) {
         let decoded;

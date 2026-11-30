@@ -98,6 +98,10 @@ const config = {
     userId: process.env.SASHE_USER_ID || '',
     apiKey: process.env.SASHE_API_KEY || ''
   },
+  stripe: {
+    enabled: bool(process.env.STRIPE_ENABLED, false),
+    secretKey: process.env.STRIPE_SECRET_KEY || ''
+  },
   shipping: {
     gls: {
       apiUrl: process.env.GLS_API_URL || 'https://api.mygls.sk/',

@@ -10,6 +10,7 @@ const { startScheduler, stopScheduler } = require('./scheduler');
 const { closePool } = require('./db');
 
 let server, startup, databaseClose;
+const instanceStartedAt = new Date().toISOString();
 const closeDatabase = () => databaseClose || (databaseClose = closePool());
 const lifecycle = require('./lifecycle').createShutdown({ getServer: () => server, stopJobs: () => Promise.all([stopScheduler(),require('./desktop/marketplaceCallbacks').stop()]), closeDatabase, ready: () => startup });
 
@@ -20,7 +21,7 @@ if (trustedProxies.length) app.set('trust proxy', trustedProxies);
 app.use((req, res, next) => lifecycle.isStopping() ? res.status(503).set('Connection', 'close').json({ error: 'Application is restarting. Please try again shortly.' }) : next());
 app.use(express.json({ limit: '10mb' }));
 app.get('/health', (req, res) => {
-  res.json({ ok: true });
+  res.set('Cache-Control', 'no-store').json({ ok: true, startedAt: instanceStartedAt });
 });
 app.use(require('./maintenance').middleware);
 app.use(accessLog);
