@@ -2,7 +2,7 @@
 // Fresh processes share only a disposable DB. Marketplace adapters are fixtures, never live accounts.
 const assert=require('node:assert/strict'),crypto=require('node:crypto'),fs=require('node:fs'),path=require('node:path');
 const {Pool}=require('pg'),{config}=require('../src/config');
-const channels=['etsy','shopify','amazon','sashe'];
+const channels=['etsy','shopify','amazon','sashe','stripe'];
 const cursor1='2026-10-01T12:00:00.000Z',cursor2='2026-10-06T12:00:00.000Z';
 async function worker(stage){
  const db=require('../src/db');
@@ -38,14 +38,14 @@ async function parent(){
   // Simulate time passing between restart attempts; SAShE's persisted cooldown is tested separately.
   const elapseCooldown=()=>pool.query("UPDATE channel_state SET last_poll_started_at=now()-interval '61 minutes' WHERE channel='sashe'");
   await elapseCooldown();run('partial');
-  const failed=(await pool.query('SELECT cursor,last_error FROM channel_state')).rows;assert.equal(failed.length,4);for(const row of failed){assert.equal(new Date(row.cursor).toISOString(),cursor1);assert(row.last_error);}
+  const failed=(await pool.query('SELECT cursor,last_error FROM channel_state')).rows;assert.equal(failed.length,channels.length);for(const row of failed){assert.equal(new Date(row.cursor).toISOString(),cursor1);assert(row.last_error);}
   await elapseCooldown();run('retry');await elapseCooldown();run('repeat');
   for(const channel of channels){
    const orders=(await pool.query('SELECT * FROM orders WHERE channel=$1',[channel])).rows;assert.equal(orders.length,2);
    const before=orders.find(row=>row.external_order_id==='before-outage');assert.equal(before.skus,'local SKU');assert.equal(before.address,'local address');assert.equal(before.note,'local note');assert.equal(before.shipped,true);
    const state=(await pool.query('SELECT cursor,last_error FROM channel_state WHERE channel=$1',[channel])).rows[0];assert.equal(new Date(state.cursor).toISOString(),cursor2);assert.equal(state.last_error,null);
   }
-  console.log('PASS isolated fresh-process outage recovery for four fixture channels: failed import retains cursor; retry deduplicates and preserves local SKU/address locks and archived state.');
+  console.log('PASS isolated fresh-process outage recovery for five fixture channels: failed import retains cursor; retry deduplicates and preserves local SKU/address locks and archived state.');
  }finally{if(pool)await pool.end();await admin.query(`DROP DATABASE IF EXISTS ${name}`);await admin.end();}
 }
 const stage=process.argv.find(arg=>arg.startsWith('--worker='))?.slice(9);
